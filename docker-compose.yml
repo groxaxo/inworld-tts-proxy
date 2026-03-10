@@ -1,0 +1,19 @@
+version: "3.8"
+
+services:
+  inworld-tts-proxy:
+    build: .
+    container_name: inworld-tts-proxy
+    restart: unless-stopped
+    ports:
+      - "8881:8881"
+    environment:
+      - INWORLD_API_KEY=${INWORLD_API_KEY}
+      - HOST=0.0.0.0
+      - PORT=8881
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8881/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 5s

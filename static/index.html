@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inworld TTS Proxy</title>
+    <style>
+        :root {
+            --bg-primary: #0f0f0f;
+            --bg-secondary: #1a1a1a;
+            --bg-tertiary: #252525;
+            --accent: #7c3aed;
+            --accent-hover: #8b5cf6;
+            --text-primary: #ffffff;
+            --text-secondary: #a0a0a0;
+            --border: #333;
+            --success: #22c55e;
+            --error: #ef4444;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            line-height: 1.6;
+        }
+        
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+        
+        header {
+            text-align: center;
+            margin-bottom: 3rem;
+            padding: 2rem 0;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            background: linear-gradient(135deg, var(--accent), #a855f7);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .subtitle {
+            color: var(--text-secondary);
+            font-size: 1.1rem;
+        }
+        
+        .badge {
+            display: inline-block;
+            padding: 0.25rem 0.75rem;
+            background: var(--bg-tertiary);
+            border-radius: 9999px;
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            margin-top: 1rem;
+        }
+        
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+        
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+        
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        label {
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: var(--text-secondary);
+            margin-bottom: 0.5rem;
+        }
+        
+        select, input, textarea {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 0.75rem 1rem;
+            color: var(--text-primary);
+            font-size: 0.95rem;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        
+        select:focus, input:focus, textarea:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.2);
+        }
+        
+        textarea {
+            resize: vertical;
+            min-height: 150px;
+            font-family: inherit;
+        }
+        
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            padding: 0.875rem 1.5rem;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            border: none;
+            transition: all 0.2s;
+        }
+        
+        .btn-primary {
+            background: var(--accent);
+            color: white;
+        }
+        
+        .btn-primary:hover:not(:disabled) {
+            background: var(--accent-hover);
+            transform: translateY(-1px);
+        }
+        
+        .btn-primary:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        
+        .btn-secondary {
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+        }
+        
+        .btn-secondary:hover {
+            background: var(--border);
+        }
+        
+        .btn-group {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+        
+        .audio-container {
+            margin-top: 1.5rem;
+            padding: 1rem;
+            background: var(--bg-tertiary);
+            border-radius: 8px;
+            display: none;
+        }
+        
+        .audio-container.visible {
+            display: block;
+        }
+        
+        audio {
+            width: 100%;
+            margin-top: 0.5rem;
+        }
+        
+        .status {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.75rem 1rem;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            margin-top: 1rem;
+        }
+        
+        .status.success {
+            background: rgba(34, 197, 94, 0.1);
+            border: 1px solid rgba(34, 197, 94, 0.3);
+            color: var(--success);
+        }
+        
+        .status.error {
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            color: var(--error);
+        }
+        
+        .status.info {
+            background: rgba(124, 58, 237, 0.1);
+            border: 1px solid rgba(124, 58, 237, 0.3);
+            color: var(--accent-hover);
+        }
+        
+        .spinner {
+            width: 16px;
+            height: 16px;
+            border: 2px solid transparent;
+            border-top-color: currentColor;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        .voices-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 0.75rem;
+            margin-top: 1rem;
+        }
+        
+        .voice-chip {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.5rem 0.75rem;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .voice-chip:hover {
+            border-color: var(--accent);
+        }
+        
+        .voice-chip.selected {
+            border-color: var(--accent);
+            background: rgba(124, 58, 237, 0.1);
+        }
+        
+        .voice-gender {
+            font-size: 0.7rem;
+            padding: 0.15rem 0.4rem;
+            border-radius: 4px;
+            background: var(--bg-secondary);
+        }
+        
+        .voice-gender.male { color: #60a5fa; }
+        .voice-gender.female { color: #f472b6; }
+        .voice-gender.neutral { color: #a0a0a0; }
+        
+        .tabs {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1.5rem;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 0.5rem;
+        }
+        
+        .tab {
+            padding: 0.5rem 1rem;
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            cursor: pointer;
+            font-size: 0.95rem;
+            border-radius: 6px;
+            transition: all 0.2s;
+        }
+        
+        .tab:hover {
+            color: var(--text-primary);
+        }
+        
+        .tab.active {
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+        }
+        
+        .code-block {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 1rem;
+            font-family: 'Monaco', 'Consolas', monospace;
+            font-size: 0.85rem;
+            overflow-x: auto;
+            white-space: pre-wrap;
+            color: var(--text-secondary);
+        }
+        
+        footer {
+            text-align: center;
+            padding: 2rem 0;
+            margin-top: 2rem;
+            border-top: 1px solid var(--border);
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+        
+        footer a {
+            color: var(--accent);
+            text-decoration: none;
+        }
+        
+        @media (max-width: 600px) {
+            .container { padding: 1rem; }
+            h1 { font-size: 1.75rem; }
+            .form-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Inworld TTS Proxy</h1>
+            <p class="subtitle">OpenAI-compatible Text-to-Speech API</p>
+            <span class="badge" id="status-badge">Checking status...</span>
+        </header>
+        
+        <div class="tabs">
+            <button class="tab active" data-tab="tts">TTS Playground</button>
+            <button class="tab" data-tab="api">API Reference</button>
+            <button class="tab" data-tab="voices">Voices</button>
+        </div>
+        
+        <div id="tab-tts" class="tab-content">
+            <div class="card">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="model">Model</label>
+                        <select id="model">
+                            <option value="inworld-tts-1.5-max">inworld-tts-1.5-max (Best Quality)</option>
+                            <option value="inworld-tts-1.5">inworld-tts-1.5 (Balanced)</option>
+                            <option value="inworld-tts-1">inworld-tts-1 (Legacy)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="voice">Voice</label>
+                        <select id="voice"></select>
+                    </div>
+                    <div class="form-group">
+                        <label for="format">Output Format</label>
+                        <select id="format">
+                            <option value="mp3">MP3</option>
+                            <option value="opus">Opus (OGG)</option>
+                            <option value="wav">WAV</option>
+                            <option value="pcm">PCM (Raw)</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="text">Text to Synthesize</label>
+                    <textarea id="text" placeholder="Enter text to convert to speech...">Hello! This is a test of the Inworld TTS proxy. The quick brown fox jumps over the lazy dog.</textarea>
+                </div>
+                
+                <div class="btn-group">
+                    <button class="btn btn-primary" id="generate-btn" onclick="generateSpeech()">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                        </svg>
+                        Generate Speech
+                    </button>
+                    <button class="btn btn-secondary" onclick="stopAudio()">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="6" y="4" width="4" height="16"></rect>
+                            <rect x="14" y="4" width="4" height="16"></rect>
+                        </svg>
+                        Stop
+                    </button>
+                </div>
+                
+                <div id="status-container"></div>
+                
+                <div class="audio-container" id="audio-container">
+                    <label>Generated Audio</label>
+                    <audio id="audio-player" controls></audio>
+                </div>
+            </div>
+        </div>
+        
+        <div id="tab-api" class="tab-content" style="display: none;">
+            <div class="card">
+                <h3 style="margin-bottom: 1rem;">POST /v1/audio/speech</h3>
+                <p style="color: var(--text-secondary); margin-bottom: 1rem;">OpenAI-compatible TTS endpoint</p>
+                
+                <label>Request Body</label>
+                <div class="code-block">{
+  "model": "inworld-tts-1.5-max",
+  "input": "Hello, world!",
+  "voice": "Dennis",
+  "response_format": "mp3"
+}</div>
+                
+                <label style="margin-top: 1rem;">cURL Example</label>
+                <div class="code-block">curl -X POST http://localhost:8881/v1/audio/speech \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -d '{"model": "inworld-tts-1.5-max", "input": "Hello!", "voice": "Dennis"}' \
+  --output speech.mp3</div>
+                
+                <label style="margin-top: 1rem;">Python Example</label>
+                <div class="code-block">import requests
+
+response = requests.post(
+    "http://localhost:8881/v1/audio/speech",
+    headers={"Authorization": "Bearer YOUR_API_KEY"},
+    json={
+        "model": "inworld-tts-1.5-max",
+        "input": "Hello, world!",
+        "voice": "Dennis",
+        "response_format": "mp3"
+    }
+)
+
+with open("speech.mp3", "wb") as f:
+    f.write(response.content)</div>
+            </div>
+            
+            <div class="card">
+                <h3 style="margin-bottom: 1rem;">Other Endpoints</h3>
+                <div class="code-block">GET  /v1/models          - List available models
+GET  /v1/audio/voices   - List available voices
+GET  /health            - Health check
+GET  /docs              - Swagger UI</div>
+            </div>
+        </div>
+        
+        <div id="tab-voices" class="tab-content" style="display: none;">
+            <div class="card">
+                <h3 style="margin-bottom: 0.5rem;">Available Voices</h3>
+                <p style="color: var(--text-secondary); margin-bottom: 1rem;">Click a voice to select it</p>
+                <div class="voices-grid" id="voices-grid"></div>
+            </div>
+        </div>
+        
+        <footer>
+            <p>Powered by <a href="https://inworld.ai" target="_blank">Inworld AI</a> | 
+            <a href="/docs" target="_blank">API Docs</a> | 
+            <a href="https://github.com" target="_blank">GitHub</a></p>
+        </footer>
+    </div>
+    
+    <script>
+        let voices = [];
+        let currentAudio = null;
+        
+        async function init() {
+            try {
+                const [voicesRes, healthRes] = await Promise.all([
+                    fetch('/v1/audio/voices'),
+                    fetch('/health')
+                ]);
+                
+                if (voicesRes.ok) {
+                    const data = await voicesRes.json();
+                    voices = data.data;
+                    populateVoiceSelect();
+                    populateVoicesGrid();
+                }
+                
+                if (healthRes.ok) {
+                    document.getElementById('status-badge').textContent = '● Online';
+                    document.getElementById('status-badge').style.color = '#22c55e';
+                }
+            } catch (err) {
+                document.getElementById('status-badge').textContent = '● Offline';
+                document.getElementById('status-badge').style.color = '#ef4444';
+            }
+        }
+        
+        function populateVoiceSelect() {
+            const select = document.getElementById('voice');
+            select.innerHTML = '';
+            
+            const grouped = {};
+            voices.forEach(v => {
+                const lang = v.language || 'en';
+                if (!grouped[lang]) grouped[lang] = [];
+                grouped[lang].push(v);
+            });
+            
+            const langNames = { en: 'English', es: 'Spanish' };
+            
+            Object.keys(grouped).sort().forEach(lang => {
+                const optgroup = document.createElement('optgroup');
+                optgroup.label = langNames[lang] || lang.toUpperCase();
+                
+                grouped[lang].forEach(v => {
+                    const option = document.createElement('option');
+                    option.value = v.id;
+                    option.textContent = `${v.name} (${v.gender})`;
+                    optgroup.appendChild(option);
+                });
+                
+                select.appendChild(optgroup);
+            });
+        }
+        
+        function populateVoicesGrid() {
+            const grid = document.getElementById('voices-grid');
+            grid.innerHTML = '';
+            
+            voices.forEach(v => {
+                const chip = document.createElement('div');
+                chip.className = 'voice-chip';
+                chip.onclick = () => selectVoice(v.id);
+                chip.innerHTML = `
+                    <span>${v.name}</span>
+                    <span class="voice-gender ${v.gender}">${v.gender}</span>
+                    <span style="color: var(--text-secondary); font-size: 0.7rem;">${v.language}</span>
+                `;
+                grid.appendChild(chip);
+            });
+        }
+        
+        function selectVoice(voiceId) {
+            document.getElementById('voice').value = voiceId;
+            document.querySelectorAll('.voice-chip').forEach(chip => {
+                chip.classList.toggle('selected', chip.textContent.includes(voices.find(v => v.id === voiceId)?.name));
+            });
+            document.querySelector('[data-tab="tts"]').click();
+        }
+        
+        async function generateSpeech() {
+            const btn = document.getElementById('generate-btn');
+            const statusContainer = document.getElementById('status-container');
+            const audioContainer = document.getElementById('audio-container');
+            const audioPlayer = document.getElementById('audio-player');
+            
+            const text = document.getElementById('text').value.trim();
+            if (!text) {
+                showStatus('error', 'Please enter some text to synthesize');
+                return;
+            }
+            
+            btn.disabled = true;
+            btn.innerHTML = '<div class="spinner"></div> Generating...';
+            statusContainer.innerHTML = '';
+            
+            try {
+                const response = await fetch('/v1/audio/speech', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        model: document.getElementById('model').value,
+                        input: text,
+                        voice: document.getElementById('voice').value,
+                        response_format: document.getElementById('format').value
+                    })
+                });
+                
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.detail || 'Generation failed');
+                }
+                
+                const blob = await response.blob();
+                const url = URL.createObjectURL(blob);
+                
+                audioPlayer.src = url;
+                audioContainer.classList.add('visible');
+                audioPlayer.play();
+                
+                showStatus('success', `Generated ${(blob.size / 1024).toFixed(1)} KB audio`);
+            } catch (err) {
+                showStatus('error', err.message);
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                    </svg>
+                    Generate Speech
+                `;
+            }
+        }
+        
+        function showStatus(type, message) {
+            const container = document.getElementById('status-container');
+            container.innerHTML = `<div class="status ${type}">${message}</div>`;
+        }
+        
+        function stopAudio() {
+            const audioPlayer = document.getElementById('audio-player');
+            audioPlayer.pause();
+            audioPlayer.currentTime = 0;
+        }
+        
+        document.querySelectorAll('.tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                document.querySelectorAll('.tab-content').forEach(c => c.style.display = 'none');
+                tab.classList.add('active');
+                document.getElementById(`tab-${tab.dataset.tab}`).style.display = 'block';
+            });
+        });
+        
+        init();
+    </script>
+</body>
+</html>
