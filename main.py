@@ -86,6 +86,12 @@ DEFAULT_VOICES = [
     {"id": "Lupita", "name": "Lupita", "language": "es", "gender": "female"},
     {"id": "Miguel", "name": "Miguel", "language": "es", "gender": "male"},
     {"id": "Rafael", "name": "Rafael", "language": "es", "gender": "male"},
+    {
+        "id": "default-npd6kz7cwidzz0gda6oqja__pila",
+        "name": "Pila",
+        "language": "es",
+        "gender": "male",
+    },
 ]
 
 # response_format → (audio_encoding for Inworld, mime-type, use_streaming)
@@ -154,6 +160,22 @@ class SpeechRequest(BaseModel):
         default=True,
         description="If false, use the non-streaming endpoint even for streamable formats.",
     )
+    temperature: Optional[float] = Field(
+        default=None,
+        ge=0.1,
+        le=2.0,
+        description="Inworld temperature (0.1–2.0). Passed through to the Inworld API.",
+    )
+    timestamp_type: Optional[str] = Field(
+        default=None,
+        description="Timestamp type for word-level timing (e.g. WORD). Passed through to the Inworld API.",
+    )
+    speaking_rate: Optional[float] = Field(
+        default=None,
+        ge=0.25,
+        le=4.0,
+        description="Speaking rate (0.25–4.0). Passed through to the Inworld API as audio_config.speakingRate.",
+    )
 
 
 class VoiceInfo(BaseModel):
@@ -215,11 +237,14 @@ async def _inworld_non_stream(
     model_id: str,
     audio_encoding: str,
     api_key: str,
+    temperature: Optional[float] = None,
+    timestamp_type: Optional[str] = None,
+    speaking_rate: Optional[float] = None,
 ) -> bytes:
     """Call the non-streaming Inworld endpoint and return raw audio bytes."""
     sample_rate = 48000 if audio_encoding == "LINEAR16" else 24000
 
-    payload = {
+    payload: dict = {
         "text": text,
         "voice_id": voice_id,
         "model_id": model_id,
@@ -228,6 +253,12 @@ async def _inworld_non_stream(
             "sample_rate_hertz": sample_rate,
         },
     }
+    if temperature is not None:
+        payload["temperature"] = temperature
+    if timestamp_type is not None:
+        payload["timestampType"] = timestamp_type
+    if speaking_rate is not None:
+        payload["audio_config"]["speakingRate"] = speaking_rate
     headers = {
         "Content-Type": "application/json",
         "Authorization": f"Basic {api_key}",
@@ -255,6 +286,9 @@ async def _inworld_stream(
     model_id: str,
     audio_encoding: str,
     api_key: str,
+    temperature: Optional[float] = None,
+    timestamp_type: Optional[str] = None,
+    speaking_rate: Optional[float] = None,
 ) -> AsyncIterator[bytes]:
     """
     Call the streaming Inworld endpoint and yield audio chunk bytes
@@ -273,6 +307,12 @@ async def _inworld_stream(
             "bit_rate": bit_rate,
         },
     }
+    if temperature is not None:
+        payload["temperature"] = temperature
+    if timestamp_type is not None:
+        payload["timestampType"] = timestamp_type
+    if speaking_rate is not None:
+        payload["audio_config"]["speakingRate"] = speaking_rate
     headers = {
         "Content-Type": "application/json",
         "Authorization": f"Basic {api_key}",
@@ -399,6 +439,9 @@ async def create_speech(
                 model_id=req.model,
                 audio_encoding=audio_encoding,
                 api_key=api_key,
+                temperature=req.temperature,
+                timestamp_type=req.timestamp_type,
+                speaking_rate=req.speaking_rate,
             ):
                 yield chunk
 
@@ -417,6 +460,9 @@ async def create_speech(
         model_id=req.model,
         audio_encoding=audio_encoding,
         api_key=api_key,
+        temperature=req.temperature,
+        timestamp_type=req.timestamp_type,
+        speaking_rate=req.speaking_rate,
     )
 
     if fmt == "pcm":
