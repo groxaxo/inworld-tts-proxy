@@ -32,6 +32,8 @@ from fastapi.responses import JSONResponse, StreamingResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from text_sanitizer import sanitize_text
+
 # ---------------------------------------------------------------------------
 # Config
 # ---------------------------------------------------------------------------
@@ -407,8 +409,14 @@ async def create_speech(
     """
     api_key = _resolve_api_key(authorization)
 
-    if not req.input.strip():
+    # Sanitize: strip markdown, LLM think-tags, normalize special chars
+    clean_text = sanitize_text(req.input)
+
+    if not clean_text:
         raise HTTPException(status_code=400, detail="`input` must not be empty.")
+
+    if clean_text != req.input:
+        log.info("Text sanitized: %d → %d chars", len(req.input), len(clean_text))
 
     fmt = req.response_format.lower()
     audio_encoding, mime_type, supports_stream = FORMAT_MAP.get(
@@ -424,7 +432,7 @@ async def create_speech(
         fmt,
         audio_encoding,
         use_stream,
-        len(req.input),
+        len(clean_text),
     )
 
     # ------------------------------------------------------------------
@@ -434,7 +442,7 @@ async def create_speech(
 
         async def audio_generator() -> AsyncIterator[bytes]:
             async for chunk in _inworld_stream(
-                text=req.input,
+                text=clean_text,
                 voice_id=req.voice,
                 model_id=req.model,
                 audio_encoding=audio_encoding,
@@ -455,7 +463,7 @@ async def create_speech(
     # Non-streaming response (wav / pcm / flac fallback)
     # ------------------------------------------------------------------
     raw_pcm = await _inworld_non_stream(
-        text=req.input,
+        text=clean_text,
         voice_id=req.voice,
         model_id=req.model,
         audio_encoding=audio_encoding,

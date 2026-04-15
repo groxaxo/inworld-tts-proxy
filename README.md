@@ -12,6 +12,7 @@ Plug directly into **Open-WebUI**, LangChain, or any other OpenAI TTS client wit
 - English and Spanish voices
 - Beautiful web UI for testing
 - Docker support
+- **Automatic text sanitization** — strips markdown, LLM think-tags, and normalizes special characters before sending to Inworld
 
 ## Architecture
 
@@ -22,6 +23,7 @@ Open-WebUI / any OpenAI client
   ┌─────────────────────────┐
   │   inworld-tts-proxy     │  (this server — port 8881)
   │   FastAPI + httpx       │
+  │   + text_sanitizer      │  ← strips markdown & LLM artifacts
   └─────────┬───────────────┘
             │  POST https://api.inworld.ai/tts/v1/voice[:stream]
             ▼
@@ -141,6 +143,31 @@ Access the beautiful web interface at `http://localhost:8881/` to test voices an
 | Rafael | Male |
 
 For the complete list of voices, call `GET /v1/audio/voices` or check the [Inworld documentation](https://docs.inworld.ai/docs/tts/).
+
+## Text Sanitization
+
+All input text is automatically sanitized before being sent to the Inworld API. This prevents LLM-generated markdown, reasoning blocks, and special characters from causing early stops or garbled audio.
+
+The sanitization pipeline (implemented in `text_sanitizer.py`) runs these stages:
+
+1. **LLM artifact removal** — strips `<think>`, `<thinking>`, `<reasoning>`, `<reflection>` blocks entirely
+2. **HTML tag stripping** — removes any remaining HTML/XML tags
+3. **Markdown stripping** — handles:
+   - Fenced and inline code blocks
+   - Headers (`#`, `##`, setext-style)
+   - Bold (`**text**`, `__text__`), italic (`*text*`, `_text_`), strikethrough (`~~text~~`)
+   - Blockquotes, unordered/ordered lists, markdown links and images
+   - Table rows (pipe separators stripped)
+4. **Unicode normalization** — NFKC + smart quotes → ASCII
+5. **CJK punctuation** → Western equivalents
+6. **URL normalization** → spoken form (`example dot com slash path`)
+7. **Email normalization** → spoken form (`user at example dot com`)
+8. **Phone normalization** → digit groups
+9. **Title/abbreviation expansion** — `Dr.` → `Doctor`, `etc.` → `et cetera`, etc.
+10. **Symbol replacement** — `&` → `and`, `%` → `percent`, `#` → `number`, etc.
+11. **Whitespace normalization** — collapses spaces and excessive newlines
+
+Based on sanitization strategies from [Kokoro-FastAPI](https://github.com/groxaxo/kokoro-fastapi/blob/master/docs/TEXT_SANITIZATION_GUIDE.md).
 
 ## Open-WebUI Integration
 
